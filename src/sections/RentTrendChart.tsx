@@ -19,7 +19,7 @@ interface RentTrendChartProps {
   txType: TxType;
   trendEstate: string;
   setTrendEstate: (e: string) => void;
-  priceTrendData: { month: string; avgPricePerSqft: number; count: number }[];
+  priceTrendData: { month: string; avgPricePerSqft: number | null; count: number }[];
   districtEstateNames: string[];
 }
 
@@ -32,22 +32,19 @@ const estateNamesCN: Record<string, string> = {
   'Monaco Marine': 'Monaco Marine',
   'VIBE': '啟岸',
   'One Kai Tak': '启德1号',
-  'AIRSIDE': 'AIRSIDE',
   'The Henley': 'The Henley',
   'Upper RiverBank': '尚·珒溋',
   // 荃湾西
   '城·点 (Citypoint)': '城·点',
   '柏傲湾 (Pavilia Bay)': '柏傲湾',
   '海之恋 (Ocean Pride)': '海之恋',
-  '荃湾西站·柏傲湾II': '柏傲湾II',
   '全·城汇 (The Aurora)': '全·城汇',
   '环宇海湾 (Vision City)': '环宇海湾',
   '荃湾花园': '荃湾花园',
   '海湾花园 (Bayview Park)': '海湾花园',
-  // 大埔墟
   '八号花园 (Eight Peak)': '八号花园',
+  // 大埔墟
   '岚山 (Tai Po Habitat)': '岚山',
-  '绿汇·雅轩 (Parc Verso)': '绿汇·雅轩',
   '天钻 (Savana)': '天钻',
   '比华利山别墅 (Monte Vista)': '比华利山别墅',
   '万科·云汇 (Vanke Cloud)': '万科·云汇',
@@ -133,6 +130,7 @@ export function RentTrendChart({
               dataKey="avgPricePerSqft"
               stroke="#8B5CF6"
               strokeWidth={2.5}
+              connectNulls={false}
               dot={{ fill: '#8B5CF6', r: 4, strokeWidth: 2, stroke: '#fff' }}
               activeDot={{ r: 6, strokeWidth: 2, stroke: '#fff' }}
             />

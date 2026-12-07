@@ -107,25 +107,45 @@ def match_station(text: str, stations: list[dict]) -> dict | None:
     return min(kept, key=lambda item: item[3]["minutes"])[3]
 
 
-def key_date(item: dict) -> str | None:
-    today = datetime.now().strftime("%Y-%m-%d")
+STALE_SALE_MONTHS = 24
+
+
+def shift_months(day: datetime, months: int) -> str:
+    year = day.year
+    month = day.month - months
+    while month <= 0:
+        month += 12
+        year -= 1
+    month_lengths = [31, 29 if year % 4 == 0 and (year % 100 != 0 or year % 400 == 0) else 28,
+                     31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+    clamped = min(day.day, month_lengths[month - 1])
+    return f"{year:04d}-{month:02d}-{clamped:02d}"
+
+
+def known_dates(item: dict) -> list[str]:
     dates = []
     for field in ("firstSalesArrangementDateTime", "estimatedKeyDateTime"):
         raw = item.get(field) or ""
         if len(raw) >= 10:
             dates.append(raw[:10])
-    if not dates:
-        return None
-    future = [value for value in dates if value >= today]
-    return min(future) if future else max(dates)
+    return dates
 
 
-def sale_status(item: dict) -> str:
-    if item.get("soldOut"):
-        return "已售罄"
-    if item.get("saleStatus") == "OnSale":
-        return "发售中"
-    return "即将推售"
+def classify_sale(item: dict, today: datetime | None = None) -> tuple[str, str | None]:
+    """发售中但最近日期已早于 24 个月、且没有未来日期时，视为已售罄。"""
+    current = today or datetime.now()
+    today_text = current.strftime("%Y-%m-%d")
+    dates = known_dates(item)
+    future = sorted(value for value in dates if value >= today_text)
+    key_date = future[0] if future else None
+    if item.get("soldOut") or item.get("saleStatus") == "SoldOut":
+        return "已售罄", key_date
+    status = "发售中" if item.get("saleStatus") in ("OnSale", "RegistrationOfIntent") else "即将推售"
+    if status == "发售中" and not future:
+        latest = max(dates) if dates else None
+        if latest and latest < shift_months(current, STALE_SALE_MONTHS):
+            status = "已售罄"
+    return status, key_date
 
 
 def price_from(item: dict) -> int | None:
@@ -200,6 +220,7 @@ def to_launch(item: dict, station: dict) -> dict:
         for developer in (item.get("developers") or [])
         if developer.get("label")
     ]
+    status, key_date = classify_sale(item)
     return {
         "id": f"centa-{item['id']}",
         "name": item.get("newPropertyName") or item.get("newPropertyNameC") or str(item["id"]),
@@ -207,8 +228,8 @@ def to_launch(item: dict, station: dict) -> dict:
         "minutesToKaiTak": station["minutes"],
         "developer": "、".join(developers),
         "address": item.get("address") or "",
-        "status": sale_status(item),
-        "keyDate": key_date(item),
+        "status": status,
+        "keyDate": key_date,
         "unitCount": None,
         "priceFrom": price_from(item),
         "sourceUrl": item.get("detailUrl") or "",
