@@ -46,22 +46,19 @@ const estatePremiums: Record<string, number> = {
   'Monaco Marine': 1.08,
   'VIBE': 0.95,
   'One Kai Tak': 0.93,
-  'AIRSIDE': 1.15,
   'The Henley': 1.10,
   'Upper RiverBank': 1.03,
   // 荃湾西
   '城·点 (Citypoint)': 1.0,
   '柏傲湾 (Pavilia Bay)': 1.08,
   '海之恋 (Ocean Pride)': 1.05,
-  '荃湾西站·柏傲湾II': 1.06,
   '全·城汇 (The Aurora)': 0.98,
   '环宇海湾 (Vision City)': 0.92,
   '荃湾花园': 0.80,
   '海湾花园 (Bayview Park)': 0.85,
-  // 大埔墟
   '八号花园 (Eight Peak)': 0.95,
+  // 大埔墟
   '岚山 (Tai Po Habitat)': 0.88,
-  '绿汇·雅轩 (Parc Verso)': 1.02,
   '天钻 (Savana)': 0.90,
   '比华利山别墅 (Monte Vista)': 0.85,
   '万科·云汇 (Vanke Cloud)': 0.98,

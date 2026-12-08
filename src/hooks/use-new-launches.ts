@@ -17,6 +17,31 @@ const STATUS_RANK: Record<LaunchStatus, number> = {
   已售罄: 2,
 };
 
+const STALE_SALE_MONTHS = 24;
+
+function isoDate(day: Date): string {
+  const month = String(day.getMonth() + 1).padStart(2, '0');
+  const date = String(day.getDate()).padStart(2, '0');
+  return `${day.getFullYear()}-${month}-${date}`;
+}
+
+function monthsBefore(day: Date, months: number): string {
+  const shifted = new Date(day.getFullYear(), day.getMonth() - months, day.getDate());
+  return isoDate(shifted);
+}
+
+/** 现有 JSON 没有楼盘竣工字段时，用关键日期把过期的「发售中」改过来。 */
+export function presentLaunch(launch: NewLaunch, today = new Date()): NewLaunch {
+  const todayText = isoDate(today);
+  const stale = launch.status === '发售中'
+    && !!launch.keyDate
+    && launch.keyDate < monthsBefore(today, STALE_SALE_MONTHS);
+  const status: LaunchStatus = stale ? '已售罄' : launch.status;
+  const keyDate = launch.keyDate && launch.keyDate >= todayText ? launch.keyDate : null;
+  if (status === launch.status && keyDate === launch.keyDate) return launch;
+  return { ...launch, status, keyDate };
+}
+
 const stationNames = new Set(stationFile.stations.map((station) => station.name));
 
 export function isInCatchment(launch: NewLaunch): boolean {
@@ -79,8 +104,10 @@ export function useNewLaunches() {
   }, []);
 
   const inCatchment = useMemo(
-    () => (file?.launches ?? []).filter(isInCatchment),
-    [file],
+    () => (file?.launches ?? [])
+      .map((launch) => (dataSource === 'server' ? presentLaunch(launch) : launch))
+      .filter(isInCatchment),
+    [file, dataSource],
   );
 
   const launches = useMemo(() => {
