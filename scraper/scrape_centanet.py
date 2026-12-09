@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-香港生活看板 - 租赁成交数据爬虫
-从中原地产楼盘页面爬取启德、荃湾西、大埔墟、将军澳各小区的租赁成交记录。
+香港生活看板 - 租赁与买卖成交爬虫
+从中原地产楼盘页面爬取启德、荃湾西、大埔墟、将军澳各小区的租赁和买卖成交。
 数据写入 SQLite 数据库，并导出 JSON 供前端使用。
 每日凌晨由 cron 调用。
 
@@ -48,10 +48,10 @@ ESTATES_CONFIG = {
     "monaco-marine": ("Monaco Marine", "Monaco Marine", "2-EYSPWPPRSG"),
     "vibe": ("VIBE", "龍譽", "2-EYPPWPPAPG"),
     "one-kai-tak": ("One Kai Tak", "啟德1號", "3-EYPPWPPJPG"),
-    "airside": ("AIRSIDE", "AIRSIDE", "3-EYSPWPPZPG"),
     "the-henley": ("The Henley", "The Henley", "3-EYSPWPPHPG"),
     "upper-river-bank": ("Upper RiverBank", "尚．珒溋", "2-EYPPWWPOWG"),
     # ── 荃湾西 ──
+    "citypoint": ("城·点 (Citypoint)", "城．點", "2-BGPPWWPEWS"),
     "pavilia-bay": ("柏傲湾 (Pavilia Bay)", "柏傲灣", "2-AEPPWPPYPG"),
     "ocean-pride": ("海之恋 (Ocean Pride)", "海之戀", "3-AESPWPPAPK"),
     "the-aurora": ("全·城汇 (The Aurora)", "全．城匯", "2-AESPWPPRPK"),
@@ -75,8 +75,91 @@ ESTATES_CONFIG = {
     "bauhinia-garden": ("宝盈花园 (Bauhinia Garden)", "寶盈花園", "2-XINDIHZXHD"),
     "grand-ocean": ("君傲湾 (Grand Ocean)", "君傲灣", "2-YAPPWPPHPY"),
     "capri": ("Capri", "Capri", "2-YAPPWPPSPY"),
-    "tian-jin": ("天晋 (The Wings)", "天晉", "2-YAPPWPPOPY"),
+    "tian-jin": ("天晋 (The Wings)", "天晉", "3-YAPPWPPAPY"),
 }
+
+# 页面地址里可能出现的其他写法。归属时取最长命中。
+EXTRA_ALIASES = {
+    "citypoint": ("城·點", "城．点", "城·点", "Citypoint"),
+    "monaco-marine": ("Monaco Marine",),
+    "monaco-one": ("Monaco One",),
+}
+
+# (id, 标准名称, 中文名, 地址, 区域, 类型, 户数, 落成年份)
+ESTATE_ROWS = [
+    ("oasis-kai-tak", "Oasis Kai Tak", "Oasis Kai Tak", "启德沐宁街10号", "启德", "住宅", 648, 2018),
+    ("k-city", "K.CITY", "嘉汇", "启德沐宁街7号", "启德", "住宅", 900, 2018),
+    ("k-summit", "K.Summit", "嘉峯汇", "启德沐泰街9号", "启德", "住宅", 1006, 2021),
+    ("monaco-one", "Monaco One", "Monaco One", "启德沐泰街12号", "启德", "住宅", 340, 2020),
+    ("monaco-marine", "Monaco Marine", "Monaco Marine", "启德沐泰街10号", "启德", "住宅", 559, 2022),
+    ("vibe", "VIBE", "龍譽", "启德沐安街2号", "启德", "住宅", 476, 2018),
+    ("one-kai-tak", "One Kai Tak", "启德1号", "启德沐安街1号", "启德", "住宅", 545, 2017),
+    ("the-henley", "The Henley", "The Henley", "启德承启道18号", "启德", "住宅", 1184, 2022),
+    ("upper-river-bank", "Upper RiverBank", "尚·珒溋", "启德沐泰街11号", "启德", "住宅", 667, 2021),
+    ("citypoint", "城·点 (Citypoint)", "城．點", "荃湾启发径8号", "荃湾西", "住宅", 1056, 2019),
+    ("pavilia-bay", "柏傲湾 (Pavilia Bay)", "柏傲湾", "荃湾永顺街51号", "荃湾西", "住宅", 984, 2019),
+    ("ocean-pride", "海之恋 (Ocean Pride)", "海之恋", "荃湾大河道100号", "荃湾西", "住宅", 856, 2018),
+    ("the-aurora", "全·城汇 (The Aurora)", "全·城汇", "荃湾大河道98号", "荃湾西", "住宅", 1120, 2018),
+    ("vision-city", "环宇海湾 (Vision City)", "环宇海湾", "荃湾永顺街48号", "荃湾西", "住宅", 640, 2015),
+    ("bayview-park", "海湾花园 (Bayview Park)", "海湾花园", "荃湾永顺街38号", "荃湾西", "住宅", 560, 1998),
+    ("tsuen-wan-garden", "荃湾花园", "荃湾花园", "荃湾德士古道12-18号", "荃湾西", "住宅", 480, 1993),
+    ("eight-peak", "八号花园 (Eight Peak)", "八号花园", "荃湾安慈路2号", "荃湾西", "住宅", 336, 2019),
+    ("tai-po-habitat", "岚山 (Tai Po Habitat)", "岚山", "大埔凤园路9号", "大埔墟", "住宅", 416, 2015),
+    ("savana", "天钻 (Savana)", "天钻", "大埔山塘路8号", "大埔墟", "住宅", 544, 2017),
+    ("monte-vista", "比华利山别墅 (Monte Vista)", "比华利山别墅", "大埔三门仔路23号", "大埔墟", "住宅", 378, 2012),
+    ("vanke-cloud", "万科·云汇 (Vanke Cloud)", "万科·云汇", "大埔科进路12号", "大埔墟", "住宅", 420, 2020),
+    ("shatin-heights", "大埔中心 (Tai Po Centre)", "大埔中心", "大埔安邦路9号", "大埔墟", "住宅", 2848, 1987),
+    ("lohas-park", "日出康城 (LOHAS Park)", "日出康城", "将军澳康城路1号", "将军澳", "住宅", 2550, 2009),
+    ("tko-centre", "将军澳中心 (Tseung Kwan O Centre)", "将军澳中心", "将军澳唐德街", "将军澳", "住宅", 4044, 2004),
+    ("ocean-shores", "维景湾畔 (Ocean Shores)", "维景湾畔", "将军澳澳景路88号", "将军澳", "住宅", 3256, 2003),
+    ("metro-town", "都会駅 (Metro Town)", "都会駅", "将军澳景岭路8号", "将军澳", "住宅", 2096, 2006),
+    ("tko-plaza", "将军澳广场 (Tseung Kwan O Plaza)", "将军澳广场", "将军澳唐德街1号", "将军澳", "住宅", 3984, 2005),
+    ("metro-city", "新都城 (Metro City)", "新都城", "将军澳贸业路8号", "将军澳", "住宅", 3336, 2000),
+    ("bauhinia-garden", "宝盈花园 (Bauhinia Garden)", "宝盈花园", "将军澳唐俊街11号", "将军澳", "住宅", 1440, 2005),
+    ("grand-ocean", "君傲湾 (Grand Ocean)", "君傲湾", "将军澳唐俊街9号", "将军澳", "住宅", 1520, 2006),
+    ("capri", "Capri", "Capri", "将军澳唐贤街33号", "将军澳", "住宅", 828, 2015),
+    ("tian-jin", "天晋 (The Wings)", "天晋", "将军澳唐贤街9号", "将军澳", "住宅", 1008, 2013),
+]
+
+ESTATE_ADDRESS = {row[0]: row[3] for row in ESTATE_ROWS}
+ESTATE_NAME = {row[0]: row[1] for row in ESTATE_ROWS}
+
+
+def estate_aliases() -> list[tuple[str, str]]:
+    """按名称从长到短排列，方便第一次命中就是最具体的楼盘。"""
+    ranked: list[tuple[int, str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    for estate_id, (name, cn_name, _type_code) in ESTATES_CONFIG.items():
+        aliases = [name, cn_name, *EXTRA_ALIASES.get(estate_id, ())]
+        for alias in aliases:
+            alias = (alias or "").strip()
+            if len(alias) < 2 or (alias, estate_id) in seen:
+                continue
+            seen.add((alias, estate_id))
+            ranked.append((len(alias), alias, estate_id))
+    ranked.sort(key=lambda item: item[0], reverse=True)
+    return [(alias, estate_id) for _length, alias, estate_id in ranked]
+
+
+ALIASES = estate_aliases()
+
+
+def assign_estate(line1: str, default_id: str) -> str:
+    """地址文本里同时出现父盘和分期时，归到名称更长的那个。"""
+    if not line1:
+        return default_id
+    for alias, estate_id in ALIASES:
+        if alias in line1 and estate_id in ESTATES_CONFIG:
+            return estate_id
+    return default_id
+
+
+def parse_layout(line1: str) -> str:
+    parts = [
+        part for part in line1.split()
+        if any(mark in part for mark in ("座", "層", "室")) and part not in ("低層", "中層", "高層")
+    ]
+    return " ".join(parts)
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
@@ -86,13 +169,15 @@ HEADERS = {
 }
 
 # ── 日志 ──────────────────────────────────────────────
+_handlers: list[logging.Handler] = [logging.StreamHandler(sys.stdout)]
+try:
+    _handlers.append(logging.FileHandler(str(LOG_FILE), encoding="utf-8"))
+except OSError:
+    pass
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(message)s",
-    handlers=[
-        logging.StreamHandler(sys.stdout),
-        logging.FileHandler(str(LOG_FILE), encoding="utf-8"),
-    ],
+    handlers=_handlers,
 )
 log = logging.getLogger("scraper")
 
@@ -100,6 +185,7 @@ log = logging.getLogger("scraper")
 # ── 数据库 ────────────────────────────────────────────
 def init_db() -> sqlite3.Connection:
     """初始化 SQLite 数据库，创建表结构"""
+    SCRAPER_DIR.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(DB_PATH))
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA foreign_keys=ON")
@@ -128,6 +214,7 @@ def init_db() -> sqlite3.Connection:
             rent_per_sqft REAL,
             transaction_date TEXT,
             source TEXT,
+            tx_type TEXT DEFAULT 'rental',
             created_at TEXT DEFAULT (datetime('now')),
             FOREIGN KEY (estate_id) REFERENCES estates(id)
         );
@@ -147,45 +234,25 @@ def init_db() -> sqlite3.Connection:
         );
     """)
 
-    # 初始化小区数据
-    estates_data = [
-        ("oasis-kai-tak", "Oasis Kai Tak", "Oasis Kai Tak", "启德沐宁街10号", "启德", "住宅", 648, 2018),
-        ("k-city", "K.CITY", "嘉汇", "启德沐宁街7号", "启德", "住宅", 900, 2018),
-        ("k-summit", "K.Summit", "嘉峯汇", "启德沐泰街9号", "启德", "住宅", 1006, 2021),
-        ("monaco-one", "Monaco One", "Monaco One", "启德沐泰街12号", "启德", "住宅", 340, 2020),
-        ("monaco-marine", "Monaco Marine", "Monaco Marine", "启德沐泰街10号", "启德", "住宅", 559, 2022),
-        ("vibe", "VIBE", "啟岸", "启德沐安街2号", "启德", "住宅", 476, 2018),
-        ("one-kai-tak", "One Kai Tak", "启德1号", "启德沐安街1号", "启德", "住宅", 545, 2017),
-        ("airside", "AIRSIDE", "AIRSIDE", "启德协调道2号", "启德", "商住", 402, 2023),
-        ("the-henley", "The Henley", "The Henley", "启德承启道18号", "启德", "住宅", 1184, 2022),
-        ("upper-river-bank", "Upper RiverBank", "尚·珒溋", "启德沐泰街11号", "启德", "住宅", 667, 2021),
-        ("pavilia-bay", "Pavilia Bay", "柏傲湾", "荃湾永顺街48号", "荃湾西", "住宅", 984, 2019),
-        ("ocean-pride", "Ocean Pride", "海之恋", "荃湾永顺街38号", "荃湾西", "住宅", 856, 2018),
-        ("the-aurora", "The Aurora", "全·城汇", "荃湾西站上盖", "荃湾西", "住宅", 1120, 2018),
-        ("vision-city", "Vision City", "环宇海湾", "荃湾永顺街1号", "荃湾西", "住宅", 640, 2015),
-        ("bayview-park", "Bayview Park", "海湾花园", "荃湾青山公路", "荃湾西", "住宅", 560, 1998),
-        ("tsuen-wan-garden", "Tsuen Wan Garden", "荃湾花园", "荃湾海坝街", "荃湾西", "住宅", 480, 1993),
-        ("eight-peak", "Eight Peak", "八号花园", "大埔墟宝乡街8号", "大埔墟", "住宅", 336, 2019),
-        ("tai-po-habitat", "Tai Po Habitat", "岚山", "大埔梧桐路1号", "大埔墟", "住宅", 416, 2015),
-        ("savana", "Savana", "天钻", "大埔公路大埔段", "大埔墟", "住宅", 544, 2017),
-        ("monte-vista", "Monte Vista", "比华利山别墅", "大埔公路大埔段", "大埔墟", "住宅", 378, 2012),
-        ("vanke-cloud", "Vanke Cloud", "万科·云汇", "大埔宝湖道", "大埔墟", "住宅", 420, 2020),
-        ("shatin-heights", "Tai Po Centre", "大埔中心", "大埔安邦路", "大埔墟", "住宅", 2848, 1987),
-        ("lohas-park", "LOHAS Park", "日出康城", "将军澳康城路1号", "将军澳", "住宅", 2550, 2009),
-        ("tko-centre", "Tseung Kwan O Centre", "将军澳中心", "将军澳唐德街9号", "将军澳", "住宅", 4044, 2004),
-        ("ocean-shores", "Ocean Shores", "维景湾畔", "将军澳维景湾畔", "将军澳", "住宅", 3256, 2003),
-        ("metro-town", "Metro Town", "都会駅", "将军澳唐俊街9号", "将军澳", "住宅", 2096, 2006),
-        ("tko-plaza", "Tseung Kwan O Plaza", "将军澳广场", "将军澳唐德街1号", "将军澳", "住宅", 3984, 2005),
-        ("metro-city", "Metro City", "新都城", "将军澳贸业路9号", "将军澳", "住宅", 3336, 2000),
-        ("bauhinia-garden", "Bauhinia Garden", "宝盈花园", "将军澳唐俊街15号", "将军澳", "住宅", 1440, 2005),
-        ("grand-ocean", "Grand Ocean", "君傲湾", "将军澳唐俊街8号", "将军澳", "住宅", 1520, 2006),
-        ("capri", "Capri", "Capri", "将军澳康城路33号", "将军澳", "住宅", 828, 2015),
-        ("tian-jin", "The Wings", "天晋", "将军澳唐贤街23号", "将军澳", "住宅", 1008, 2013),
-    ]
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(transactions)")}
+    if "tx_type" not in columns:
+        conn.execute("ALTER TABLE transactions ADD COLUMN tx_type TEXT DEFAULT 'rental'")
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_txn_type_date ON transactions(tx_type, transaction_date)"
+    )
+    conn.execute(
+        "DELETE FROM transactions WHERE area IS NULL OR area <= 0 OR monthly_rent IS NULL OR monthly_rent <= 0"
+    )
 
     conn.executemany(
         "INSERT OR IGNORE INTO estates (id, name, name_cn, address, district, property_type, total_units, completion_year) VALUES (?,?,?,?,?,?,?,?)",
-        estates_data,
+        ESTATE_ROWS,
+    )
+    conn.executemany(
+        """UPDATE estates
+           SET name=?, name_cn=?, address=?, district=?, property_type=?, total_units=?, completion_year=?
+           WHERE id=?""",
+        [(row[1], row[2], row[3], row[4], row[5], row[6], row[7], row[0]) for row in ESTATE_ROWS],
     )
     conn.commit()
     log.info(f"数据库初始化完成: {DB_PATH}")
@@ -193,32 +260,49 @@ def init_db() -> sqlite3.Connection:
 
 
 def save_to_db(conn: sqlite3.Connection, transactions: list[dict]) -> int:
-    """将交易数据写入数据库，返回新增条数"""
+    """写入成交。同一编号再次出现时更新归属和价格，返回新插入条数。"""
     new_count = 0
     for tx in transactions:
-        try:
-            conn.execute(
-                """INSERT OR IGNORE INTO transactions
-                   (id, estate_id, estate_name, address, layout, area, floor, monthly_rent, rent_per_sqft, transaction_date, source)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                (
-                    tx["id"],
-                    tx.get("estateId", ""),
-                    tx["estateName"],
-                    tx.get("address", ""),
-                    tx.get("layout", ""),
-                    tx.get("area", 0),
-                    tx.get("floor", ""),
-                    tx.get("monthlyRent", 0),
-                    tx.get("rentPerSqft", 0),
-                    tx.get("transactionDate", ""),
-                    tx.get("source", ""),
-                ),
-            )
-            if conn.total_changes:
-                new_count += 1
-        except sqlite3.IntegrityError:
-            pass
+        area = tx.get("area") or 0
+        price = tx.get("monthlyRent") or 0
+        if area <= 0 or price <= 0:
+            continue
+        existed = conn.execute(
+            "SELECT 1 FROM transactions WHERE id = ?", (tx["id"],)
+        ).fetchone()
+        conn.execute(
+            """INSERT INTO transactions
+               (id, estate_id, estate_name, address, layout, area, floor, monthly_rent, rent_per_sqft, transaction_date, source, tx_type)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(id) DO UPDATE SET
+                 estate_id=excluded.estate_id,
+                 estate_name=excluded.estate_name,
+                 address=excluded.address,
+                 layout=excluded.layout,
+                 area=excluded.area,
+                 floor=excluded.floor,
+                 monthly_rent=excluded.monthly_rent,
+                 rent_per_sqft=excluded.rent_per_sqft,
+                 transaction_date=excluded.transaction_date,
+                 source=excluded.source,
+                 tx_type=excluded.tx_type""",
+            (
+                tx["id"],
+                tx.get("estateId", ""),
+                tx["estateName"],
+                tx.get("address", ""),
+                tx.get("layout", ""),
+                area,
+                tx.get("floor", ""),
+                int(price),
+                tx.get("rentPerSqft", 0),
+                tx.get("transactionDate", ""),
+                tx.get("source", ""),
+                tx.get("txType", "rental"),
+            ),
+        )
+        if not existed:
+            new_count += 1
     conn.commit()
     return new_count
 
@@ -237,39 +321,43 @@ def export_json(conn: sqlite3.Connection) -> None:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
     cursor = conn.execute(
-        """SELECT id, estate_name, address, layout, area, floor, monthly_rent, rent_per_sqft, transaction_date, source
+        """SELECT id, estate_name, address, layout, area, floor, monthly_rent, rent_per_sqft,
+                  transaction_date, source, COALESCE(tx_type, 'rental')
            FROM transactions
-           ORDER BY transaction_date DESC
-           LIMIT 2000"""
+           WHERE area > 0 AND monthly_rent > 0
+           ORDER BY transaction_date DESC"""
     )
 
     transactions = []
+    sales = []
     for row in cursor:
-        transactions.append({
+        common = {
             "id": row[0],
             "estateName": row[1],
             "address": row[2] or "",
             "layout": row[3] or "",
             "area": row[4] or 0,
             "floor": row[5] or "",
-            "monthlyRent": row[6] or 0,
-            "rentPerSqft": row[7] or 0,
             "transactionDate": row[8] or "",
             "source": row[9] or "",
-        })
-
-    total = conn.execute("SELECT COUNT(*) FROM transactions").fetchone()[0]
+        }
+        if row[10] == "sale":
+            sales.append({**common, "totalPrice": row[6] or 0, "pricePerSqft": row[7] or 0})
+        else:
+            transactions.append({**common, "monthlyRent": row[6] or 0, "rentPerSqft": row[7] or 0})
 
     output = {
-        "lastUpdated": datetime.now().isoformat(),
-        "totalCount": total,
+        "lastUpdated": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "totalCount": len(transactions),
+        "saleCount": len(sales),
         "transactions": transactions,
+        "sales": sales,
     }
 
     with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
         json.dump(output, f, ensure_ascii=False, indent=2)
 
-    log.info(f"JSON 导出完成: {len(transactions)} 条 (数据库总计 {total} 条)")
+    log.info(f"JSON 导出完成: 租赁 {len(transactions)} 条, 买卖 {len(sales)} 条")
 
 
 # ── 爬虫逻辑 ─────────────────────────────────────────
@@ -321,8 +409,9 @@ function findTransactions(obj, depth) {
 }
 const txns = findTransactions(result, 0);
 if (txns && txns.length > 0) {
-    const output = txns.filter(t => t.postType === "R").map(t => ({
+    const output = txns.filter(t => t.postType === "R" || t.postType === "S").map(t => ({
         id: "centa-" + t.id,
+        postType: t.postType,
         transactionPrice: t.transactionPrice,
         insDate: t.insDate ? t.insDate.substring(0, 10) : "",
         nArea: t.nArea || 0,
@@ -383,33 +472,29 @@ def extract_transactions_from_nuxt(html: str, estate_id: str, estate_name: str) 
     # 转换为标准格式
     transactions = []
     for t in raw_txns:
-        price = t.get("transactionPrice", 0)
-        area = t.get("nArea", 0)
-        unit_price = t.get("nUnitPrice", 0)
-        if not unit_price and area > 0 and price > 0:
+        price = t.get("transactionPrice", 0) or 0
+        area = t.get("nArea", 0) or 0
+        unit_price = t.get("nUnitPrice", 0) or 0
+        if price <= 0 or area <= 0:
+            continue
+        if not unit_price:
             unit_price = round(price / area, 1)
-        
-        # 从 line1 解析楼座和房型信息
-        line1 = t.get("line1", "")
-        layout = ""
-        if line1:
-            # 格式: "Oasis Kai Tak 3座 中層 F室" -> 提取 "3座 F室" 或 "3房"
-            parts = line1.split()
-            if len(parts) >= 3:
-                layout = f"{parts[-2]} {parts[-1]}"  # e.g. "中層 F室"
-        
+
+        line1 = t.get("line1", "") or ""
+        resolved_id = assign_estate(line1, estate_id)
         tx = {
             "id": t["id"],
-            "estateId": estate_id,
-            "estateName": estate_name,
-            "address": "",
-            "layout": layout,
+            "estateId": resolved_id,
+            "estateName": ESTATE_NAME.get(resolved_id, estate_name),
+            "address": ESTATE_ADDRESS.get(resolved_id, ""),
+            "layout": parse_layout(line1),
             "area": area,
-            "floor": t.get("yAxis", ""),
+            "floor": t.get("yAxis", "") or "",
             "monthlyRent": int(price),
             "rentPerSqft": unit_price,
             "transactionDate": t.get("insDate", ""),
             "source": "centanet",
+            "txType": "sale" if t.get("postType") == "S" else "rental",
         }
         transactions.append(tx)
     
@@ -425,7 +510,7 @@ def scrape_estate_transactions(session: requests.Session, estate_id: str, estate
         return []
     
     transactions = extract_transactions_from_nuxt(html, estate_id, estate_name)
-    log.info(f"  {estate_name}: 找到 {len(transactions)} 条租赁成交")
+    log.info(f"  {estate_name}: 找到 {len(transactions)} 条成交")
     return transactions
 
 
@@ -436,18 +521,7 @@ def scrape_all_transactions() -> list[dict]:
     district_counts = {"启德": 0, "荃湾西": 0, "大埔墟": 0, "将军澳": 0}
     
     # 确定每个楼盘的区域
-    district_map = {}
-    for eid, (name, cn_name, tc) in ESTATES_CONFIG.items():
-        if eid in ["oasis-kai-tak", "k-city", "k-summit", "monaco-one", "monaco-marine", 
-                    "vibe", "one-kai-tak", "airside", "the-henley", "upper-river-bank"]:
-            district_map[eid] = "启德"
-        elif eid in ["pavilia-bay", "ocean-pride", "the-aurora", "vision-city", "bayview-park", "tsuen-wan-garden"]:
-            district_map[eid] = "荃湾西"
-        elif eid in ["lohas-park", "tko-centre", "ocean-shores", "metro-town", "tko-plaza",
-                     "metro-city", "bauhinia-garden", "grand-ocean", "capri", "tian-jin"]:
-            district_map[eid] = "将军澳"
-        else:
-            district_map[eid] = "大埔墟"
+    district_map = {row[0]: row[4] for row in ESTATE_ROWS}
     
     for estate_id, (estate_name, centanet_name, type_code) in ESTATES_CONFIG.items():
         district = district_map.get(estate_id, "启德")
@@ -463,7 +537,7 @@ def scrape_all_transactions() -> list[dict]:
         time.sleep(1)  # 避免请求过快
     
     for district, count in district_counts.items():
-        log.info(f"区域 {district}: 共 {count} 条租赁成交")
+        log.info(f"区域 {district}: 共 {count} 条成交")
     
     return all_transactions
 
@@ -471,7 +545,7 @@ def scrape_all_transactions() -> list[dict]:
 # ── 主流程 ────────────────────────────────────────────
 def main():
     log.info("=" * 50)
-    log.info("香港生活看板 - 租赁成交数据爬虫 开始运行")
+    log.info("香港生活看板 - 租赁与买卖成交爬虫 开始运行")
     log.info(f"目标楼盘: {len(ESTATES_CONFIG)} 个")
     log.info("=" * 50)
 
@@ -479,7 +553,7 @@ def main():
 
     try:
         transactions = scrape_all_transactions()
-        log.info(f"共爬取 {len(transactions)} 条租赁成交记录")
+        log.info(f"共爬取 {len(transactions)} 条成交记录")
 
         if transactions:
             new_count = save_to_db(conn, transactions)

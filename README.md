@@ -85,7 +85,7 @@ Cron (02:00)
 
 1. **SPA 路由**：History API（`src/hooks/use-route.ts`），不用 react-router。Vite `base` 为 `/`。Nginx `location /` 使用 `try_files $uri $uri/ /index.html`。
 2. **NUXT 解析**：中原地产 `window.__NUXT__` 是压缩 JS，正则抽不出来。爬虫用 Node.js 执行后还原 `recentTransactions`。
-3. **成交去重**：主键 `centa-{id}`，`INSERT OR IGNORE`。
+3. **成交去重**：主键 `centa-{id}`。同一编号再次出现时更新楼盘归属和价格。
 4. **听力播放**：zip 内是 deflate 条目。浏览器用 Range 读目录，再按条目解压后用 `<audio>` 播放。
 5. **页内 PDF**：pdf.js 画到 canvas。线上 `.mjs` 必须按 JavaScript 返回，否则 worker 无法加载。
 6. **CDN 代理**：`cdn.frostyrhymes.com` 校验 Referer `https://www.frostyrhymes.com/`。开发环境由 Vite `server.proxy` 处理，生产环境由 Nginx `location /cdn-audio/` 处理。
@@ -96,9 +96,9 @@ Cron (02:00)
 
 | 区域 | 楼盘数 | 代表楼盘 |
 |------|--------|----------|
-| 启德 | 10 | Oasis Kai Tak, K.CITY, Monaco One, AIRSIDE, The Henley |
-| 荃湾西 | 8 | 柏傲湾, 海之恋, 全·城汇, 环宇海湾 |
-| 大埔墟 | 7 | 八号花园, 岚山, 天钻, 大埔中心 |
+| 启德 | 9 | Oasis Kai Tak, K.CITY, Monaco One, Monaco Marine, The Henley |
+| 荃湾西 | 8 | 城·点, 柏傲湾, 海之恋, 八号花园 |
+| 大埔墟 | 5 | 岚山, 天钻, 万科·云汇, 大埔中心 |
 | 将军澳 | 10 | 日出康城, 将军澳中心, 维景湾畔, 天晋, Capri |
 
 ---

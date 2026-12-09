@@ -7,7 +7,6 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { districts } from '@/data/estates';
-import { allLayouts } from '@/hooks/use-rental-data';
 import type { TxType, District } from '@/types/rental';
 import type { LaunchStatusFilter, PropertyView } from '@/types/new-launch';
 import { LAUNCH_STATUSES } from '@/hooks/use-new-launches';
@@ -25,6 +24,8 @@ interface HeaderProps {
   setSelectedEstate: (e: string) => void;
   selectedLayout: string;
   setSelectedLayout: (l: string) => void;
+  layoutOptions: readonly string[];
+  layoutLabel: string;
   availableMonths: { year: number; month: number; label: string }[];
   dataSource: 'loading' | 'server' | 'mock';
   lastUpdated?: string;
@@ -48,6 +49,8 @@ export function Header({
   setSelectedEstate,
   selectedLayout,
   setSelectedLayout,
+  layoutOptions,
+  layoutLabel,
   availableMonths,
   dataSource,
   lastUpdated,
@@ -192,11 +195,11 @@ export function Header({
 
           <Select value={selectedLayout} onValueChange={setSelectedLayout}>
             <SelectTrigger className="h-8 w-[90px] text-xs sm:h-9 sm:w-[120px] sm:text-sm">
-              <SelectValue placeholder="房型" />
+              <SelectValue placeholder={layoutLabel} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">全部房型</SelectItem>
-              {allLayouts.map((layout) => (
+              <SelectItem value="all">全部{layoutLabel}</SelectItem>
+              {layoutOptions.map((layout) => (
                 <SelectItem key={layout} value={layout}>{layout}</SelectItem>
               ))}
             </SelectContent>

@@ -9,6 +9,20 @@ interface ServerData {
   lastUpdated: string;
   totalCount: number;
   transactions: RentalTransaction[];
+  sales?: SaleTransaction[];
+}
+
+export const floorBands = ['低層', '中層', '高層'] as const;
+
+function isPositive(value: number | undefined): boolean {
+  return typeof value === 'number' && value > 0;
+}
+
+function usableRecords<T extends { area: number; transactionDate: string }>(
+  rows: T[] | undefined,
+  price: (row: T) => number,
+): T[] {
+  return (rows ?? []).filter((row) => isPositive(row.area) && isPositive(price(row)) && !!row.transactionDate);
 }
 
 async function fetchServerData(): Promise<ServerData | null> {
@@ -71,32 +85,38 @@ export function useRentalData() {
     });
   }, []);
 
-  // 获取当月交易数据
+  const usingServer = dataSource === 'server' && serverData != null;
+  const layoutOptions: string[] = usingServer ? [...floorBands] : [...allLayouts];
+  const layoutLabel = usingServer ? '楼层' : '房型';
+
+  // 获取当月交易数据。服务器文件可读时不再补模拟成交。
   const allTransactions = useMemo<(RentalTransaction | SaleTransaction)[]>(() => {
     const { year, month } = selectedMonth;
+    const monthStr = `${year}-${String(month).padStart(2, '0')}`;
 
-    if (txType === 'sale') {
-      return generateSaleTransactions(year, month, districtEstates);
-    }
-
-    // 租房：优先服务器数据
-    if (dataSource === 'server' && serverData) {
-      const monthStr = `${year}-${String(month).padStart(2, '0')}`;
-      const filtered = serverData.transactions.filter(
-        (t) => t.transactionDate.startsWith(monthStr) && districtEstateNames.includes(t.estateName)
+    if (usingServer && serverData) {
+      const pool = txType === 'sale'
+        ? usableRecords(serverData.sales, (row) => row.totalPrice)
+        : usableRecords(serverData.transactions, (row) => row.monthlyRent);
+      return pool.filter(
+        (row) => row.transactionDate.startsWith(monthStr) && districtEstateNames.includes(row.estateName),
       );
-      if (filtered.length > 0) return filtered;
     }
-    return generateTransactions(year, month, districtEstates);
-  }, [selectedMonth.year, selectedMonth.month, serverData, dataSource, txType, districtEstates]);
+
+    return txType === 'sale'
+      ? generateSaleTransactions(year, month, districtEstates)
+      : generateTransactions(year, month, districtEstates);
+  }, [selectedMonth.year, selectedMonth.month, serverData, usingServer, txType, districtEstates, districtEstateNames]);
 
   // 筛选
   const filteredTransactions = useMemo(() => {
     let txns = allTransactions;
     if (selectedEstate !== 'all') txns = txns.filter((t) => t.estateName === selectedEstate);
-    if (selectedLayout !== 'all') txns = txns.filter((t) => t.layout === selectedLayout);
+    if (selectedLayout !== 'all' && layoutOptions.includes(selectedLayout)) {
+      txns = txns.filter((row) => (usingServer ? row.floor === selectedLayout : row.layout === selectedLayout));
+    }
     return txns;
-  }, [allTransactions, selectedEstate, selectedLayout]);
+  }, [allTransactions, selectedEstate, selectedLayout, usingServer, layoutOptions]);
 
   // 统计
   const stats = useMemo(() => {
@@ -141,26 +161,30 @@ export function useRentalData() {
     setTrendEstate(districtEstateNames[0] ?? 'K.CITY');
   }, [selectedDistrict]);
 
+  useEffect(() => {
+    if (selectedLayout !== 'all' && !layoutOptions.includes(selectedLayout)) {
+      setSelectedLayout('all');
+    }
+  }, [usingServer, selectedLayout, layoutOptions]);
+
   const priceTrendData = useMemo(() => {
     return availableMonths
       .map((m) => {
         let txns: (RentalTransaction | SaleTransaction)[];
 
-        if (txType === 'sale') {
-          txns = generateSaleTransactions(m.year, m.month, districtEstates).filter((t) => t.estateName === trendEstate);
-        } else if (dataSource === 'server' && serverData) {
+        if (usingServer && serverData) {
           const monthStr = `${m.year}-${String(m.month).padStart(2, '0')}`;
-          const serverTxns = serverData.transactions.filter(
-            (t) => t.transactionDate.startsWith(monthStr) && t.estateName === trendEstate && districtEstateNames.includes(t.estateName)
-          );
-          txns = serverTxns.length > 0
-            ? serverTxns
-            : generateTransactions(m.year, m.month, districtEstates).filter((t) => t.estateName === trendEstate);
+          const pool = txType === 'sale'
+            ? usableRecords(serverData.sales, (row) => row.totalPrice)
+            : usableRecords(serverData.transactions, (row) => row.monthlyRent);
+          txns = pool.filter((row) => row.transactionDate.startsWith(monthStr) && row.estateName === trendEstate);
+        } else if (txType === 'sale') {
+          txns = generateSaleTransactions(m.year, m.month, districtEstates).filter((t) => t.estateName === trendEstate);
         } else {
           txns = generateTransactions(m.year, m.month, districtEstates).filter((t) => t.estateName === trendEstate);
         }
 
-        if (txns.length === 0) return { month: m.label, avgPricePerSqft: 0, count: 0 };
+        if (txns.length === 0) return { month: m.label, avgPricePerSqft: null, count: 0 };
         const sqfts = txns.map(getPricePerSqft);
         return {
           month: m.label,
@@ -169,7 +193,7 @@ export function useRentalData() {
         };
       })
       .reverse();
-  }, [availableMonths, trendEstate, serverData, dataSource, txType, districtEstates]);
+  }, [availableMonths, trendEstate, serverData, usingServer, txType, districtEstates]);
 
   return {
     txType,
@@ -184,6 +208,9 @@ export function useRentalData() {
     setSelectedEstate,
     selectedLayout,
     setSelectedLayout,
+    layoutOptions,
+    layoutLabel,
+    usingServer,
     availableMonths,
     allTransactions,
     filteredTransactions,

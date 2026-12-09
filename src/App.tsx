@@ -33,6 +33,8 @@ function App() {
     setSelectedEstate,
     selectedLayout,
     setSelectedLayout,
+    layoutOptions,
+    layoutLabel,
     availableMonths,
     filteredTransactions,
     stats,
@@ -89,6 +91,8 @@ function App() {
           setSelectedEstate={setSelectedEstate}
           selectedLayout={selectedLayout}
           setSelectedLayout={setSelectedLayout}
+          layoutOptions={layoutOptions}
+          layoutLabel={layoutLabel}
           availableMonths={availableMonths}
           dataSource={dataSource}
           lastUpdated={lastUpdated}
@@ -120,7 +124,12 @@ function App() {
               districtEstateNames={districtEstateNames}
             />
           </div>
-          <TransactionTable txType={txType} transactions={filteredTransactions} monthLabel={monthLabel} />
+          <TransactionTable
+            txType={txType}
+            transactions={filteredTransactions}
+            monthLabel={monthLabel}
+            fromServer={dataSource === 'server'}
+          />
             </>
           )}
         </main>

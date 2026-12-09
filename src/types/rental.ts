@@ -8,8 +8,8 @@ export interface RentalTransaction {
   address: string;
   layout: string; // 房型
   area: number; // 面积(平方尺)
-  floor: number; // 楼层
-  totalFloors: number; // 总楼层
+  floor: number | string; // 楼层；中原数据是低層 / 中層 / 高層
+  totalFloors?: number; // 总楼层，中原近期成交不提供
   monthlyRent: number; // 月租(港币)
   rentPerSqft: number; // 尺价(港币/平方尺)
   transactionDate: string; // 成交日期
@@ -22,8 +22,8 @@ export interface SaleTransaction {
   address: string;
   layout: string;
   area: number; // 面积(平方尺)
-  floor: number;
-  totalFloors: number;
+  floor: number | string;
+  totalFloors?: number;
   totalPrice: number; // 成交价(港币)
   pricePerSqft: number; // 尺价(港币/平方尺)
   transactionDate: string;
