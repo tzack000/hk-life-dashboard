@@ -15,10 +15,11 @@ import { TransactionTable } from '@/sections/TransactionTable';
 import { NewLaunches } from '@/sections/NewLaunches';
 import { StudyResources } from '@/sections/StudyResources';
 import { TripSchedule } from '@/sections/TripSchedule';
+import { BlogArchive } from '@/sections/BlogArchive';
 import type { PropertyView } from '@/types/new-launch';
 
 function App() {
-  const { path, learn, exam, navigate } = useRoute();
+  const { path, learn, exam, blogPost, navigate } = useRoute();
   const [boardView, setBoardView] = useState<PropertyView>('rental');
 
   const {
@@ -156,6 +157,10 @@ function App() {
       </div>
 
       {path === ROUTES.learn && <StudyResources section={learn} exam={exam} navigate={navigate} />}
+
+      <div className={cn(path === ROUTES.blog ? 'block' : 'hidden')}>
+        <BlogArchive active={path === ROUTES.blog} postId={blogPost} navigate={navigate} />
+      </div>
     </div>
   );
 }
