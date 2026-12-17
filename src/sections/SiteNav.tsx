@@ -1,4 +1,4 @@
-import { BookOpen, Building2, CalendarHeart, House, Plane } from 'lucide-react';
+import { BookOpen, BookText, Building2, CalendarHeart, House, Plane } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ROUTES, type AppPath } from '@/lib/routes';
 
@@ -8,6 +8,7 @@ const ITEMS: { path: AppPath; label: string; icon: typeof House }[] = [
   { path: ROUTES.trip, label: '近期行程', icon: Plane },
   { path: ROUTES.property, label: '房产看板', icon: Building2 },
   { path: ROUTES.learn, label: '学习资源', icon: BookOpen },
+  { path: ROUTES.blog, label: '博客', icon: BookText },
 ];
 
 export function SiteNav({
