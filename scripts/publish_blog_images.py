@@ -21,7 +21,7 @@ from pathlib import Path
 
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
 REMOTE_SUBDIR = "blog-images"
-REMOTE_STAGING = "/tmp/blog-images-upload"
+REMOTE_STAGING = "/var/tmp/blog-images-upload"
 RSYNC_CHMOD = "--chmod=Du+rwx,Dg+rx,Do+rx,Fu+r,Fg+r,Fo+r"
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
