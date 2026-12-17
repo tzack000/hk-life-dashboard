@@ -16,6 +16,7 @@ export interface BlogPost {
   text: string;
   retweet: BlogRetweet | null;
   picCount: number;
+  images: string[];
   likes: number;
   comments: number;
   reposts: number;
@@ -40,6 +41,7 @@ export interface BlogArchiveMeta {
   originalCount: number;
   retweetCount: number;
   totalPics: number;
+  postsWithPics?: number;
   dateRange: {
     oldest: string;
     newest: string;

@@ -42,7 +42,7 @@ const ENTRIES = [
     path: ROUTES.blog,
     category: '博客',
     title: '时光博客',
-    description: '戴黄色围巾的熊 · 2011–2024 微博文字存档（1,031 篇）',
+    description: '戴黄色围巾的熊 · 2011–2024 微博图文存档（1,031 篇）',
     image: '/covers/blog.svg',
     imageAlt: '戴黄色围巾的小熊在书桌前写博客的插画',
   },

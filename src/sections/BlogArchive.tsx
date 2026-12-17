@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
+  Download,
   ExternalLink,
   Heart,
   Image as ImageIcon,
@@ -28,6 +29,225 @@ type PostTypeFilter = 'all' | 'original' | 'retweet' | 'with-pics';
 type SortMode = 'newest' | 'oldest' | 'popular';
 
 const PAGE_SIZE = 25;
+const BLOG_IMAGE_BASE = '/data/blog-images';
+
+interface LightboxState {
+  images: string[];
+  index: number;
+  date: string;
+  postUrl: string;
+}
+
+function blogImageUrl(file: string) {
+  return `${BLOG_IMAGE_BASE}/${file}`;
+}
+
+function ImageLightbox({
+  state,
+  onClose,
+  onChangeIndex,
+}: {
+  state: LightboxState;
+  onClose: () => void;
+  onChangeIndex: (next: number) => void;
+}) {
+  const currentFile = state.images[state.index];
+  const currentUrl = blogImageUrl(currentFile);
+  const total = state.images.length;
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') onClose();
+      else if (event.key === 'ArrowLeft' && total > 1) {
+        onChangeIndex((state.index - 1 + total) % total);
+      } else if (event.key === 'ArrowRight' && total > 1) {
+        onChangeIndex((state.index + 1) % total);
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose, onChangeIndex, state.index, total]);
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="原图预览"
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex flex-col bg-slate-950/90 p-4 backdrop-blur-sm sm:p-6"
+    >
+      <div
+        onClick={(event) => event.stopPropagation()}
+        className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 text-xs text-white/90"
+      >
+        <div className="flex items-center gap-3">
+          <span className="rounded-full bg-white/20 px-2.5 py-1 font-medium text-white">
+            {state.index + 1} / {total}
+          </span>
+          <span className="text-white/75">{state.date}</span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <a
+            href={currentUrl}
+            download
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 rounded-lg bg-white/20 px-3 py-1.5 font-medium text-white transition hover:bg-white/30"
+          >
+            <Download className="h-3.5 w-3.5" />
+            原图
+          </a>
+          <a
+            href={state.postUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 rounded-lg bg-white/20 px-3 py-1.5 font-medium text-white transition hover:bg-white/30"
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+            原微博
+          </a>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="关闭预览"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-white/20 text-white transition hover:bg-white/30"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+
+      <div className="relative mx-auto flex min-h-0 flex-1 w-full max-w-5xl items-center justify-center py-4">
+        {total > 1 && (
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              onChangeIndex((state.index - 1 + total) % total);
+            }}
+            aria-label="上一张"
+            className="absolute left-0 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/20 text-white transition hover:bg-white/30"
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </button>
+        )}
+
+        <img
+          src={currentUrl}
+          alt={`配图 ${state.index + 1}`}
+          onClick={(event) => event.stopPropagation()}
+          className="max-h-full max-w-full rounded-xl object-contain shadow-2xl"
+        />
+
+        {total > 1 && (
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              onChangeIndex((state.index + 1) % total);
+            }}
+            aria-label="下一张"
+            className="absolute right-0 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/20 text-white transition hover:bg-white/30"
+          >
+            <ChevronRight className="h-5 w-5" />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function PostImageGallery({
+  post,
+  onOpenLightbox,
+  compact = false,
+}: {
+  post: BlogPost;
+  onOpenLightbox: (images: string[], index: number, post: BlogPost) => void;
+  compact?: boolean;
+}) {
+  const images = post.images ?? [];
+  const [failedFiles, setFailedFiles] = useState<Record<string, boolean>>({});
+
+  if (images.length === 0) return null;
+
+  const visibleImages = images.filter((file) => !failedFiles[file]);
+  if (visibleImages.length === 0) {
+    return (
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3.5 py-2.5 text-xs text-[#92400E]">
+        <span className="inline-flex items-center gap-1.5 font-medium">
+          <ImageIcon className="h-3.5 w-3.5" />
+          原贴附带 {images.length} 张原图（图片目录同步到服务器 /data/blog-images/ 后直接展示）
+        </span>
+        <a
+          href={post.url}
+          target="_blank"
+          rel="noreferrer"
+          className="font-medium text-[#1E40AF] underline underline-offset-2"
+        >
+          前往微博看图
+        </a>
+      </div>
+    );
+  }
+
+  const isSingle = images.length === 1;
+  const gridClass =
+    images.length === 2 || images.length === 4
+      ? 'grid-cols-2 max-w-lg'
+      : 'grid-cols-3 max-w-2xl';
+
+  if (isSingle) {
+    const file = images[0];
+    return (
+      <div className="mt-4">
+        <button
+          type="button"
+          onClick={() => onOpenLightbox(images, 0, post)}
+          className="group block overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-left focus:outline-none focus:ring-2 focus:ring-[#3B82F6]"
+        >
+          <img
+            src={blogImageUrl(file)}
+            alt="微博配图"
+            loading="lazy"
+            decoding="async"
+            onError={() => setFailedFiles((prev) => ({ ...prev, [file]: true }))}
+            className={cn(
+              'w-auto rounded-xl object-cover transition duration-200 group-hover:opacity-95',
+              compact ? 'max-h-80 max-w-full sm:max-w-md' : 'max-h-[520px] max-w-full',
+            )}
+          />
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className={cn('mt-4 grid gap-2', gridClass)}>
+      {images.map((file, idx) => {
+        if (failedFiles[file]) return null;
+        return (
+          <button
+            key={file}
+            type="button"
+            onClick={() => onOpenLightbox(images, idx, post)}
+            className="group relative aspect-square overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-[#3B82F6]"
+          >
+            <img
+              src={blogImageUrl(file)}
+              alt={`微博配图 ${idx + 1}`}
+              loading="lazy"
+              decoding="async"
+              onError={() => setFailedFiles((prev) => ({ ...prev, [file]: true }))}
+              className="h-full w-full object-cover transition duration-200 group-hover:scale-[1.03]"
+            />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 function escapeRegExp(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -141,6 +361,7 @@ function PostDetailView({
   onBack,
   onOpenPost,
   onTagClick,
+  onOpenLightbox,
 }: {
   post: BlogPost;
   prevPost: BlogPost | null;
@@ -148,6 +369,7 @@ function PostDetailView({
   onBack: () => void;
   onOpenPost: (id: string) => void;
   onTagClick: (tag: string) => void;
+  onOpenLightbox: (images: string[], index: number, target: BlogPost) => void;
 }) {
   const [copied, setCopied] = useState(false);
 
@@ -249,22 +471,7 @@ function PostDetailView({
           </div>
         )}
 
-        {post.picCount > 0 && (
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-3 text-xs text-[#92400E]">
-            <span className="inline-flex items-center gap-1.5 font-medium">
-              <ImageIcon className="h-4 w-4" />
-              原微博附带 {post.picCount} 张配图（当前归档仅保存文字，图片请前往原贴浏览）
-            </span>
-            <a
-              href={post.url}
-              target="_blank"
-              rel="noreferrer"
-              className="font-medium text-[#1E40AF] underline underline-offset-2"
-            >
-              前往微博看图
-            </a>
-          </div>
-        )}
+        <PostImageGallery post={post} onOpenLightbox={onOpenLightbox} />
 
         <div className="mt-6 flex flex-wrap items-center gap-5 border-t border-[#F1F5F9] pt-4 text-xs text-[#64748B]">
           <span className="inline-flex items-center gap-1.5">
@@ -339,7 +546,17 @@ export function BlogArchive({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [page, setPage] = useState<number>(1);
+  const [lightbox, setLightbox] = useState<LightboxState | null>(null);
   const listTopRef = useRef<HTMLDivElement | null>(null);
+
+  function openLightbox(images: string[], index: number, targetPost: BlogPost) {
+    setLightbox({
+      images,
+      index,
+      date: formatDisplayTime(targetPost.createdAt),
+      postUrl: targetPost.url,
+    });
+  }
 
   const posts = useMemo(() => data?.posts ?? [], [data]);
   const meta = data?.meta ?? null;
@@ -508,14 +725,26 @@ export function BlogArchive({
       );
     }
     return (
-      <PostDetailView
-        post={target}
-        prevPost={index > 0 ? posts[index - 1] : null}
-        nextPost={index < posts.length - 1 ? posts[index + 1] : null}
-        onBack={() => navigate(ROUTES.blog)}
-        onOpenPost={(id) => navigate(blogPostUrl(id))}
-        onTagClick={handleSelectTag}
-      />
+      <>
+        <PostDetailView
+          post={target}
+          prevPost={index > 0 ? posts[index - 1] : null}
+          nextPost={index < posts.length - 1 ? posts[index + 1] : null}
+          onBack={() => navigate(ROUTES.blog)}
+          onOpenPost={(id) => navigate(blogPostUrl(id))}
+          onTagClick={handleSelectTag}
+          onOpenLightbox={openLightbox}
+        />
+        {lightbox && (
+          <ImageLightbox
+            state={lightbox}
+            onClose={() => setLightbox(null)}
+            onChangeIndex={(nextIdx) =>
+              setLightbox((prev) => (prev ? { ...prev, index: nextIdx } : null))
+            }
+          />
+        )}
+      </>
     );
   }
 
@@ -540,7 +769,7 @@ export function BlogArchive({
                   {meta.author}
                 </h1>
                 <span className="rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-xs font-medium text-[#92400E]">
-                  微博文字存档
+                  微博图文存档
                 </span>
               </div>
               <p className="mt-1 text-sm text-[#64748B]">
@@ -548,7 +777,7 @@ export function BlogArchive({
               </p>
               <p className="mt-1.5 text-xs text-[#94A3B8]">
                 时间跨度 {meta.dateRange.oldest.slice(0, 10)} 至 {meta.dateRange.newest.slice(0, 10)} ·
-                共收录 {meta.fetchedCount.toLocaleString()} 篇可见贴文（原创 {meta.originalCount} · 转发 {meta.retweetCount} · 原贴含 {meta.totalPics.toLocaleString()} 张配图）
+                共收录 {meta.fetchedCount.toLocaleString()} 篇可见贴文（原创 {meta.originalCount} · 转发 {meta.retweetCount} · 含 {meta.totalPics.toLocaleString()} 张原创配图）
               </p>
             </div>
           </div>
@@ -837,6 +1066,8 @@ export function BlogArchive({
                       </div>
                     )}
 
+                    <PostImageGallery post={post} onOpenLightbox={openLightbox} compact />
+
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#F1F5F9] pt-3 text-xs text-[#94A3B8]">
                       <div className="flex flex-wrap items-center gap-4">
                         <span className="inline-flex items-center gap-1">
@@ -925,6 +1156,16 @@ export function BlogArchive({
       <footer className="mt-10 pb-4 text-center text-xs text-[#94A3B8]">
         数据归档自新浪微博「{meta.author}」公开贴文 · 采集于 {meta.fetchedAt} (UTC+8)
       </footer>
+
+      {lightbox && (
+        <ImageLightbox
+          state={lightbox}
+          onClose={() => setLightbox(null)}
+          onChangeIndex={(nextIdx) =>
+            setLightbox((prev) => (prev ? { ...prev, index: nextIdx } : null))
+          }
+        />
+      )}
     </main>
   );
 }
