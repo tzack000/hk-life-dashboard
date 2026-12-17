@@ -23,7 +23,7 @@ History API 路由（`src/hooks/use-route.ts`、`src/lib/routes.ts`），不用 
 | `/learn` | 学习资源入口 `StudyResources.tsx` | 静态，列出雅思真题、小学英语 |
 | `/learn/ielts`、`/learn/ielts/4`–`/learn/ielts/21` | 雅思真题 `StudyResources.tsx` | `src/data/study-resources.ts`，文件经 `/cdn-audio` 代理；旧地址 `/learn/N` 改写到 `/learn/ielts/N` |
 | `/learn/primary` | 小学英语 `PrimaryEnglish.tsx` | 听写文档与录音：服务器 `/data/primary-english/index.json`（不入库）；资源链接：`src/data/primary-english.ts` |
-| `/blog`、`/blog/:postId` | 时光博客 `BlogArchive.tsx` | `src/data/weibo-blog-data.json`（按需懒加载，「戴黄色围巾的熊」2011–2024 微博文字存档） |
+| `/blog`、`/blog/:postId` | 时光博客 `BlogArchive.tsx` | 文字：`src/data/weibo-blog-data.json`（按需懒加载）；原图：服务器 `/data/blog-images/`（不入库） |
 
 - 导航顺序：首页、家庭日程、近期行程、房产看板、学习资源、博客；未知路径回到首页
 - 家庭日程、近期行程、房产看板、时光博客保持挂载（`hidden` 切换），筛选状态不丢失
